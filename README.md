@@ -133,3 +133,11 @@ A documentação viva do projeto está centralizada no diretório `docs/`:
 - [`docs/sdd/tarefas.md`](docs/sdd/tarefas.md) — Checklist atômico de tarefas de cada fase.
 - [`docs/api/endpoints.md`](docs/api/endpoints.md) — Manual de referência da API RESTful v1.0.
 
+---
+
+## 👥 Desenvolvedores
+
+- **Lucas**
+- **Natanael**
+
+
