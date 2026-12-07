@@ -21,7 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 RUN a2enmod rewrite headers \
     && sed -i '/<Directory \/var\/www\/>/,/<\/Directory>/ s/AllowOverride None/AllowOverride All/' /etc/apache2/apache2.conf
 
-# Configuração de ciclo de vida seguro de workers MPM (reciclagem periódica para mitigar CVE-2026-109618/19)
+# Configuração de ciclo de vida seguro de workers MPM (reciclagem periódica para mitigar vazamentos de memória)
 RUN printf "<IfModule mpm_prefork_module>\\n\
     StartServers             3\\n\
     MinSpareServers          2\\n\

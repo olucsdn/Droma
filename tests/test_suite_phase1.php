@@ -125,12 +125,21 @@ runTest("Cálculo de saldo consolidado executa com precisão decimal", function(
     return is_numeric($saldoTotal);
 });
 
-// 5. Testes de ClienteIA (Localização de chave em segredos)
-runTest("ClienteIA localiza chave em C:/laragon/segredos/wert.env", function() {
+// 5. Testes de ClienteIA (Leitura segura de chave via variável de ambiente)
+runTest("ClienteIA localiza chave de API via variável de ambiente", function() {
     require_once __DIR__ . '/../src/ClienteIA.php';
+    $prev = getenv('GEMINI_API_KEY');
+    $injected = false;
+    if ($prev === false || trim($prev) === '') {
+        putenv('GEMINI_API_KEY=test_dummy_key_for_ci_12345');
+        $injected = true;
+    }
     $c = new ClienteIA();
     $ref = new ReflectionMethod($c, 'chave');
     $key = $ref->invoke($c);
+    if ($injected) {
+        putenv('GEMINI_API_KEY');
+    }
     return is_string($key) && strlen($key) > 10;
 });
 

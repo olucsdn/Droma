@@ -68,9 +68,9 @@ assertTest("ApiAuth::generateToken() gera token hexadecimal de 64 caracteres",
 function callApi(string $script, string $method = 'GET', array $params = [], ?array $body = null, ?string $token = null): array {
     $scriptPath = __DIR__ . '/../api/v1/' . $script;
     $phpBin = PHP_BINARY;
-    $laragonIni = 'C:\\laragon\\bin\\php\\php-8.5.10-Win32-vs17-x64\\php.ini';
-    $cmd = (PHP_OS_FAMILY === 'Windows' && file_exists($laragonIni))
-        ? "\"{$phpBin}\" -c \"{$laragonIni}\""
+    $loadedIni = php_ini_loaded_file();
+    $cmd = ($loadedIni && file_exists($loadedIni))
+        ? escapeshellarg($phpBin) . ' -c ' . escapeshellarg($loadedIni)
         : escapeshellarg($phpBin);
 
     $code = '<?php ';

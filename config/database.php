@@ -103,7 +103,7 @@ try {
         $pdo->exec("SET time_zone = '-03:00'");
     } catch (Throwable) {}
 
-    // Blindagem AppSec (CVE-2026-109618/19): garante reversão de transações pendentes se o worker sofrer OOM ou erro fatal
+    // Blindagem AppSec: garante reversão de transações pendentes se o worker sofrer OOM ou erro fatal
     register_shutdown_function(static function() use (&$pdo): void {
         if (isset($pdo) && $pdo instanceof PDO && $pdo->inTransaction()) {
             try {

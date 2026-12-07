@@ -32,20 +32,20 @@ O projeto foi construído preservando estritamente as tecnologias nativas e leve
 | Módulo | Arquivo Principal | Descrição |
 |---|---|---|
 | **Painel Geral** | [`index.php`](index.php) | Visão consolidada de saldo acumulado, entradas e saídas do mês, gráficos de pizza/barras e metas ativas. |
-| **Calendário Financeiro** | [`calendar.php`](calendar.php) | Visão mensal em grade dos lançamentos por data de vencimento ou competência, com faturas de cartão e status pago/pendente. |
-| **Metas Financeiras** | [`goals.php`](goals.php) | Cadastro e evolução de metas de economia com cálculo automático de percentual atingido e barras de progresso. |
-| **Investimentos & ROI** | [`investments.php`](investments.php) | Portfólio de ativos com relação direta entre Aportes (saídas), Rendimentos/Resgates (entradas), Lucro Real e cálculo de ROI %. |
-| **Contas Bancárias** | [`accounts.php`](accounts.php) | Entidade pai ("classe") com saldo individual, transferência atômica, visualização de cartões vinculados e bloqueio de exclusão da única conta ou com filhos. |
-| **Transferências** | [`transfer.php`](transfer.php) | Transferência atômica entre contas bancárias com transações PDO seguras (débito e crédito casados). |
-| **Categorias** | [`categories.php`](categories.php) | Gestão de categorias de receitas e despesas com estatísticas de movimentação financeira. |
-| **Cartões de Crédito** | [`cards.php`](cards.php) | Entidade filha ("subclasse" vinculada 1:1 à conta bancária), limites, faturas e quitação com débito padrão na conta de origem. |
-| **Lançamentos Recorrentes** | [`recurring.php`](recurring.php) | Agendamento de despesas e receitas fixas com ciclo mensal/semanal/anual e avanço automático de datas. |
-| **Extrato Completo** | [`statement.php`](statement.php) | Filtros avançados (período, tipo, status, conta, categoria, busca textual) e exportação em CSV com BOM UTF-8 para Excel. |
-| **Relatórios Analíticos** | [`reports.php`](reports.php) | Fluxo de caixa de 12 meses, gráficos de evolução anual, composição de contas, exportação CSV e visualização para impressão. |
-| **Assistente IA** | [`assistant.php`](assistant.php) | Pareceres financeiros personalizados via Google Gemini e diagnósticos heurísticos locais. |
-| **Perfil & Chaves de API** | [`profile.php`](profile.php) | Atualização de dados pessoais, troca segura de senha e gerenciamento da chave de API REST. |
-| **Importação de Extratos** | [`import.php`](import.php) | Leitura inteligente de extratos bancários (.CSV / .OFX) com inferência automática de categorias. |
-| **Backup & Soberania** | [`backup.php`](backup.php) | Exportação e restauração completa de dados em JSON estruturado com integridade relacional. |
+| **Calendário Financeiro** | [`pages/finance/calendar.php`](pages/finance/calendar.php) | Visão mensal em grade dos lançamentos por data de vencimento ou competência, com faturas de cartão e status pago/pendente. |
+| **Metas Financeiras** | [`pages/finance/goals.php`](pages/finance/goals.php) | Cadastro e evolução de metas de economia com cálculo automático de percentual atingido e barras de progresso. |
+| **Investimentos & ROI** | [`pages/finance/investments.php`](pages/finance/investments.php) | Portfólio de ativos com relação direta entre Aportes (saídas), Rendimentos/Resgates (entradas), Lucro Real e cálculo de ROI %. |
+| **Contas Bancárias** | [`pages/finance/accounts.php`](pages/finance/accounts.php) | Entidade pai ("classe") com saldo individual, transferência atômica, visualização de cartões vinculados e bloqueio de exclusão da única conta ou com filhos. |
+| **Transferências** | [`pages/finance/transfer.php`](pages/finance/transfer.php) | Transferência atômica entre contas bancárias com transações PDO seguras (débito e crédito casados). |
+| **Categorias** | [`pages/finance/categories.php`](pages/finance/categories.php) | Gestão de categorias de receitas e despesas com estatísticas de movimentação financeira. |
+| **Cartões de Crédito** | [`pages/finance/cards.php`](pages/finance/cards.php) | Entidade filha ("subclasse" vinculada 1:1 à conta bancária), limites, faturas e quitação com débito padrão na conta de origem. |
+| **Lançamentos Recorrentes** | [`pages/finance/recurring.php`](pages/finance/recurring.php) | Agendamento de despesas e receitas fixas com ciclo mensal/semanal/anual e avanço automático de datas. |
+| **Extrato Completo** | [`pages/finance/statement.php`](pages/finance/statement.php) | Filtros avançados (período, tipo, status, conta, categoria, busca textual) e exportação em CSV com BOM UTF-8 para Excel. |
+| **Relatórios Analíticos** | [`pages/finance/reports.php`](pages/finance/reports.php) | Fluxo de caixa de 12 meses, gráficos de evolução anual, composição de contas, exportação CSV e visualização para impressão. |
+| **Assistente IA** | [`pages/finance/assistant.php`](pages/finance/assistant.php) | Pareceres financeiros personalizados via Google Gemini e diagnósticos heurísticos locais. |
+| **Perfil & Chaves de API** | [`pages/auth/profile.php`](pages/auth/profile.php) | Atualização de dados pessoais, troca segura de senha e gerenciamento da chave de API REST. |
+| **Importação de Extratos** | [`pages/finance/import.php`](pages/finance/import.php) | Leitura inteligente de extratos bancários (.CSV / .OFX) com inferência automática de categorias. |
+| **Backup & Soberania** | [`pages/finance/backup.php`](pages/finance/backup.php) | Exportação e restauração completa de dados em JSON estruturado com integridade relacional. |
 | **API RESTful v1.0** | [`api/v1/index.php`](api/v1/index.php) | Console de testes e endpoints JSON (`/api/v1/resumo.php`, `/api/v1/accounts.php`, `/api/v1/categories.php`, `/api/v1/transacoes.php`). |
 
 ---
@@ -95,7 +95,7 @@ php tests/test_suite_phase7.php
      -- 004_add_api_token_to_users.sql
      ```
 3. **Configuração de Segredos (IA Gemini):**
-   - Crie o arquivo `C:/laragon/segredos/wert.env` (fora da pasta pública) contendo:
+   - Copie `.env.example` para `.env` na raiz do projeto (arquivo ignorado pelo Git) e preencha:
      ```env
      GEMINI_API_KEY=sua_chave_do_google_ai_studio
      GEMINI_MODEL=gemini-3.5-flash-lite
@@ -127,7 +127,6 @@ Para comandos de manutenção, logs, backups e configurações de produção, co
 ## 📚 Documentação Técnica (SDD)
 
 A documentação viva do projeto está centralizada no diretório `docs/`:
-- [`docs/sdd/auditoria.md`](docs/sdd/auditoria.md) — Auditoria técnica inicial e mapeamento de código preexistente.
 - [`docs/sdd/especificacao.md`](docs/sdd/especificacao.md) — Requisitos funcionais, regras de negócio e critérios de aceitação.
 - [`docs/sdd/arquitetura.md`](docs/sdd/arquitetura.md) — Decisões arquiteturais, modelo de dados e segurança.
 - [`docs/sdd/roadmap.md`](docs/sdd/roadmap.md) — Histórico de fases e marcos evolutivos.
