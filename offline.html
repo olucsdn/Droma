@@ -7,7 +7,7 @@
     <link rel="icon" type="image/png" href="img/favicon-darkmode.png">
     <link rel="apple-touch-icon" href="img/favicon-darkmode.png">
     <link rel="manifest" href="manifest.json">
-    <link rel="stylesheet" href="style_index.css">
+    <link rel="stylesheet" href="assets/css/style_index.css">
     <meta name="theme-color" content="#070A0E">
     <style>
         .droma-offline-badge {
@@ -58,14 +58,18 @@
         .brand-logo {
             width: 38px;
             height: 38px;
-            background: linear-gradient(135deg, var(--gold-primary), #8B7345);
+            background-image: url('img/favicon-darkmode.png');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
             border-radius: 10px;
+            border: 1px solid rgba(212, 175, 108, 0.35);
             display: flex;
             align-items: center;
             justify-content: center;
             font-size: 20px;
             font-weight: 800;
-            color: #070A0E;
+            color: transparent !important;
         }
         .brand-name {
             font-size: 22px;

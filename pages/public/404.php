@@ -136,14 +136,17 @@ $cleanPath = htmlspecialchars(parse_url($requestUri, PHP_URL_PATH) ?? '', ENT_QU
         .brand-icon {
             width: 44px;
             height: 44px;
-            background: var(--gold-gradient);
+            background-image: url('img/favicon-darkmode.png');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
             border-radius: 12px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             font-weight: 800;
             font-size: 22px;
-            color: #0A0E17;
+            color: transparent !important;
             box-shadow: 0 4px 16px rgba(212, 175, 108, 0.25);
             border: 1px solid rgba(247, 229, 184, 0.4);
             letter-spacing: -0.5px;

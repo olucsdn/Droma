@@ -21,7 +21,7 @@ if ($userId) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Droma - API RESTful v1.0</title>
-    <link rel="stylesheet" href="../../style_index.css">
+    <link rel="stylesheet" href="../../assets/css/style_index.css">
     <style>
         .api-container {
             max-width: 1100px;
