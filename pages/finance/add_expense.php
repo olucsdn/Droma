@@ -467,8 +467,56 @@ function atualizarBotao() {
     }
 }
 
+const quickTextInput = document.getElementById('quickTextInput');
+function atualizarPlaceholderTextoRapido() {
+    if (!quickTextInput) return;
+    const ehEntrada = tipoSelect.value === 'income';
+    const catTexto = catSelect && catSelect.selectedOptions[0]
+        ? catSelect.selectedOptions[0].textContent.trim()
+        : '';
+    const catLower = catTexto.toLowerCase();
+
+    if (ehEntrada) {
+        if (catLower.includes('salár') || catLower.includes('salar')) {
+            quickTextInput.placeholder = 'Ex: Recebi 3500 de salário hoje';
+        } else if (catLower.includes('freela')) {
+            quickTextInput.placeholder = 'Ex: Recebi 800 de freela ontem';
+        } else if (catLower.includes('invest') || catLower.includes('rend')) {
+            quickTextInput.placeholder = 'Ex: Recebi 120 de rendimento hoje';
+        } else if (catLower.includes('reembolso')) {
+            quickTextInput.placeholder = 'Ex: Recebi 95 de reembolso ontem';
+        } else if (catTexto !== '') {
+            quickTextInput.placeholder = `Ex: Recebi 250 de ${catLower} hoje`;
+        } else {
+            quickTextInput.placeholder = 'Ex: Recebi 1500 de salário hoje';
+        }
+    } else {
+        if (catLower.includes('aliment') || catLower.includes('mercado')) {
+            quickTextInput.placeholder = 'Ex: Gastei 45,90 no mercado ontem';
+        } else if (catLower.includes('transport') || catLower.includes('uber')) {
+            quickTextInput.placeholder = 'Ex: Paguei 28,50 de transporte hoje';
+        } else if (catLower.includes('morad') || catLower.includes('aluguel') || catLower.includes('casa')) {
+            quickTextInput.placeholder = 'Ex: Paguei 1200 de aluguel hoje';
+        } else if (catLower.includes('lazer')) {
+            quickTextInput.placeholder = 'Ex: Gastei 60 no cinema ontem';
+        } else if (catLower.includes('saúd') || catLower.includes('saud') || catLower.includes('farm')) {
+            quickTextInput.placeholder = 'Ex: Paguei 89,90 na farmácia hoje';
+        } else if (catLower.includes('educa')) {
+            quickTextInput.placeholder = 'Ex: Paguei 150 de curso hoje';
+        } else if (catTexto !== '') {
+            quickTextInput.placeholder = `Ex: Gastei 45,90 em ${catLower} ontem`;
+        } else {
+            quickTextInput.placeholder = 'Ex: Gastei 45,90 no mercado ontem';
+        }
+    }
+}
+
 if (meioSelect) {
     meioSelect.addEventListener('change', atualizarMeioPagamento);
+}
+
+if (catSelect) {
+    catSelect.addEventListener('change', atualizarPlaceholderTextoRapido);
 }
 
 tipoSelect.addEventListener('change', () => {
@@ -476,12 +524,14 @@ tipoSelect.addEventListener('change', () => {
     atualizarUrgencia();
     atualizarMeioPagamento();
     atualizarBotao();
+    atualizarPlaceholderTextoRapido();
 });
 
 filtrarCategorias();
 atualizarUrgencia();
 atualizarMeioPagamento();
 atualizarBotao();
+atualizarPlaceholderTextoRapido();
 
 // ==========================================================================
 // RESILIÊNCIA OFFLINE (IndexedDB + Sincronização em Segundo Plano)
