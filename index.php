@@ -195,20 +195,6 @@ require_once "includes/layout_header.php";
         </div>
     <?php endif; ?>
 
-    <?php if (empty($ultimosLancamentos)): ?>
-        <div class="droma-card" style="margin-bottom: 18px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px;">
-            <div>
-                <div style="font-size:14px; font-weight:700; color:var(--droma-gold-text); margin-bottom:4px;">Primeiros passos no Droma</div>
-                <div style="display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px; color:var(--color-text-secondary);">
-                    <span>✓ 1. <a href="accounts" style="color:inherit;">Conta e saldo inicial</a></span>
-                    <span><?= !empty($tetosDoMes) ? '✓' : '○' ?> 2. <a href="categories" style="color:inherit;">Definir teto nas categorias</a></span>
-                    <span>○ 3. <a href="add_expense" style="color:var(--droma-gold-text); font-weight:600;">Registrar primeiro lançamento</a></span>
-                </div>
-            </div>
-            <a href="add_expense" class="btn-header-primary" style="text-decoration:none; padding:8px 16px; font-size:13px;">+ Começar agora</a>
-        </div>
-    <?php endif; ?>
-
     <section class="cartoes cartoes-bento-5">
         <div class="cartao cartao-hero">
             <span class="rotulo">Saldo Atual</span>
