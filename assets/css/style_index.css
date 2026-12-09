@@ -3751,6 +3751,96 @@ select:focus-visible {
     }
 }
 
+/* Abas segmentadas de KPIs — exclusivo para mobile (desktop intacto) */
+.droma-mobile-kpi-tabs {
+    display: none;
+}
+
+@media (max-width: 640px) {
+    .droma-mobile-hide {
+        display: none !important;
+    }
+
+    .cartoes.cartoes-bento-5 {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+    }
+
+    .cartoes.cartoes-bento-5 > .cartao:first-child {
+        grid-column: 1 / -1 !important;
+    }
+
+    .cartoes.cartoes-bento-5 > .cartao:first-child .valor {
+        font-size: 26px !important;
+    }
+
+    .droma-mobile-kpi-tabs {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+        background: var(--color-surface, #111622);
+        border: 1px solid var(--droma-border-hairline, rgba(255, 255, 255, 0.08));
+        border-radius: 10px;
+        padding: 4px;
+    }
+
+    .droma-mobile-kpi-tab {
+        appearance: none;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--color-text-secondary, #9CA3AF);
+        font-size: 12.5px;
+        font-weight: 600;
+        padding: 8px 4px;
+        border-radius: 7px;
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        min-height: 36px;
+    }
+
+    .droma-mobile-kpi-tab.is-active {
+        background: rgba(212, 175, 108, 0.16);
+        color: var(--droma-gold-text, #D4AF6C);
+        border-color: rgba(212, 175, 108, 0.32);
+    }
+
+    .cartoes.cartoes-bento-5 > .cartao[data-kpi-group],
+    .cartoes.cartoes-futuro > .cartao[data-kpi-group] {
+        grid-column: span 1 !important;
+        padding: 12px !important;
+    }
+
+    .cartoes.cartoes-bento-5 > .cartao[data-kpi-group] .valor,
+    .cartoes.cartoes-futuro > .cartao[data-kpi-group] .valor {
+        font-size: clamp(16px, 4.4vw, 21px) !important;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .cartoes.cartoes-bento-5 > .cartao:first-child .valor {
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Visibilidade controlada pela aba ativa */
+    main.painel[data-active-kpi-tab="resumo"] .cartoes [data-kpi-group]:not([data-kpi-group="resumo"]),
+    main.painel[data-active-kpi-tab="fluxo"] .cartoes [data-kpi-group]:not([data-kpi-group="fluxo"]),
+    main.painel[data-active-kpi-tab="futuro"] .cartoes [data-kpi-group]:not([data-kpi-group="futuro"]) {
+        display: none !important;
+    }
+
+    main.painel[data-active-kpi-tab="resumo"] .cartoes.cartoes-futuro,
+    main.painel[data-active-kpi-tab="fluxo"] .cartoes.cartoes-futuro {
+        display: none !important;
+    }
+
+    main.painel[data-active-kpi-tab="futuro"] .cartoes.cartoes-futuro {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 10px !important;
+        margin-top: 10px !important;
+    }
+}
+
 
 
 

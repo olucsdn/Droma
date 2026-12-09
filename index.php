@@ -172,7 +172,7 @@ $tituloPagina = 'Painel Geral';
 require_once "includes/layout_header.php";
 ?>
 
-<main class="painel">
+<main class="painel" data-active-kpi-tab="resumo">
 
     <?php if (!empty($_GET['sucesso'])): ?>
         <div class="alerta-dashboard">
@@ -199,11 +199,18 @@ require_once "includes/layout_header.php";
         <div class="cartao cartao-hero">
             <span class="rotulo">Saldo Atual</span>
             <span class="valor">R$ <?= number_format($saldoTotal, 2, ',', '.') ?></span>
-            <span style="font-size:12px; color:var(--color-text-secondary); margin-top:2px;">
+            <span class="droma-mobile-hide" style="font-size:12px; color:var(--color-text-secondary); margin-top:2px;">
                 Disponível consolidado nas contas
             </span>
         </div>
-        <div class="cartao cartao-hero">
+
+        <div class="droma-mobile-kpi-tabs" role="tablist" aria-label="Indicadores financeiros">
+            <button type="button" class="droma-mobile-kpi-tab is-active" role="tab" aria-selected="true" data-kpi-tab="resumo">Resumo</button>
+            <button type="button" class="droma-mobile-kpi-tab" role="tab" aria-selected="false" data-kpi-tab="fluxo">Fluxo</button>
+            <button type="button" class="droma-mobile-kpi-tab" role="tab" aria-selected="false" data-kpi-tab="futuro">Futuro</button>
+        </div>
+
+        <div class="cartao cartao-hero" data-kpi-group="resumo">
             <span class="rotulo">Fim do mês (Projeção)</span>
             <span class="valor <?= $fimDoMes >= 0 ? 'positivo' : 'negativo' ?>">
                 R$ <?= number_format($fimDoMes, 2, ',', '.') ?>
@@ -212,7 +219,7 @@ require_once "includes/layout_header.php";
                 Balanço do mês: <?= $resultadoMes >= 0 ? '+' : '−' ?> R$ <?= number_format(abs($resultadoMes), 2, ',', '.') ?>
             </span>
         </div>
-        <div class="cartao">
+        <div class="cartao" data-kpi-group="fluxo">
             <span class="rotulo">Entradas do mês</span>
             <span class="valor positivo">+ R$ <?= number_format($receitasMes, 2, ',', '.') ?></span>
             <span style="font-size:12px; color:<?= $varReceitasPct === null ? 'var(--color-text-secondary)' : ($varReceitasPct >= 0 ? 'var(--color-emerald)' : 'var(--color-danger)') ?>; margin-top:2px;">
@@ -223,7 +230,7 @@ require_once "includes/layout_header.php";
                 <?php endif; ?>
             </span>
         </div>
-        <div class="cartao">
+        <div class="cartao" data-kpi-group="fluxo">
             <span class="rotulo">Despesas do mês</span>
             <span class="valor negativo">− R$ <?= number_format($despesasMes, 2, ',', '.') ?></span>
             <span style="font-size:12px; color:<?= $varDespesasPct === null ? 'var(--color-text-secondary)' : ($varDespesasPct <= 0 ? 'var(--color-emerald)' : 'var(--color-danger)') ?>; margin-top:2px;">
@@ -234,7 +241,7 @@ require_once "includes/layout_header.php";
                 <?php endif; ?>
             </span>
         </div>
-        <a href="calendar" class="cartao" style="text-decoration:none; color:inherit;">
+        <a href="calendar" class="cartao" data-kpi-group="resumo" style="text-decoration:none; color:inherit;">
             <span class="rotulo">A pagar (7 dias)</span>
             <span class="valor <?= (float)$vencer7d['total'] > 0 ? 'negativo' : '' ?>">
                 R$ <?= number_format((float)$vencer7d['total'], 2, ',', '.') ?>
@@ -252,8 +259,8 @@ require_once "includes/layout_header.php";
     </section>
 
     <!-- Visão de Futuro & Patrimônio -->
-    <section class="cartoes" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: -6px;">
-        <div class="cartao">
+    <section class="cartoes cartoes-futuro" style="grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: -6px;">
+        <div class="cartao" data-kpi-group="futuro">
             <span class="rotulo">Saldo Projetado (30 dias)</span>
             <span class="valor <?= $projecao30['saldo_final'] >= 0 ? 'positivo' : 'negativo' ?>">
                 R$ <?= number_format($projecao30['saldo_final'], 2, ',', '.') ?>
@@ -262,12 +269,12 @@ require_once "includes/layout_header.php";
                 <?php if ($projecao30['menor_saldo'] < 0): ?>
                     <span class="droma-text-danger">⚠ Risco de saldo negativo (R$ <?= number_format($projecao30['menor_saldo'], 2, ',', '.') ?> em <?= date('d/m', strtotime($projecao30['data_menor_saldo'])) ?>)</span>
                 <?php else: ?>
-                    Considerando pendentes, recorrências e faturas futuras
+                    <span class="droma-mobile-hide">Considerando pendentes, recorrências e faturas futuras</span>
                 <?php endif; ?>
             </span>
         </div>
 
-        <div class="cartao">
+        <div class="cartao" data-kpi-group="futuro">
             <span class="rotulo">Patrimônio Líquido</span>
             <span class="valor <?= $patrimonio['net_worth'] >= 0 ? 'droma-text-gold' : 'negativo' ?>">
                 R$ <?= number_format($patrimonio['net_worth'], 2, ',', '.') ?>
@@ -680,6 +687,34 @@ btnComparativo.addEventListener('click', () => {
 
 // Inicializa mostrando Despesas
 renderizarGrafico(dadosDespesas, 'Despesas');
+
+// Abas mobile dos KPIs (somente mobile via CSS)
+(function () {
+    const painel = document.querySelector('main.painel');
+    const tabs = Array.from(document.querySelectorAll('.droma-mobile-kpi-tab'));
+    if (!painel || !tabs.length) return;
+
+    function setTab(name) {
+        painel.setAttribute('data-active-kpi-tab', name);
+        tabs.forEach((btn) => {
+            const active = btn.dataset.kpiTab === name;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        try { sessionStorage.setItem('droma_mobile_kpi_tab', name); } catch (e) {}
+    }
+
+    try {
+        const saved = sessionStorage.getItem('droma_mobile_kpi_tab');
+        if (saved && ['resumo', 'fluxo', 'futuro'].includes(saved)) {
+            setTab(saved);
+        }
+    } catch (e) {}
+
+    tabs.forEach((btn) => {
+        btn.addEventListener('click', () => setTab(btn.dataset.kpiTab || 'resumo'));
+    });
+})();
 </script>
 
 <?php require_once "includes/layout_footer.php"; ?>
