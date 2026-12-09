@@ -35,7 +35,7 @@ Este documento é o **índice mestre do código-fonte** da plataforma de gestão
 | **`TX-003`** | Exclusão Segura (Soft Delete) | `delete_expense.php` | `Security::validateCsrf`, `UPDATE visivel=0` | `transactions`, `installments` | `tests/test_suite_phase2.php` |
 | **`TX-004`** | Transferência Entre Contas | `transfer.php` | PDO Transaction (Débito + Crédito) | `transactions`, `accounts` | `tests/test_suite_phase2.php` |
 | **`TX-005`** | Extrato com Filtros | `statement.php` | Query Builder dinâmico | `transactions`, `categories`, `accounts` | `tests/test_suite_phase2.php` |
-| **`ACC-001`** | Gestão de Contas Bancárias | `accounts.php`, `src/AccountService.php` | CRUD de Contas, `AccountService::saldo` | `accounts`, `transactions` | `tests/test_suite_phase2.php` |
+| **`ACC-001`** | Gestão de Contas Bancárias | `accounts.php`, `src/AccountService.php` | CRUD de Contas, `AccountService::saldo`, `listarComSaldo` | `accounts`, `transactions` | `tests/test_suite_phase2.php` |
 | **`CARD-001`** | Cartões de Crédito e Limites | `cards.php` | `Security::validateCreditCardOwnership` | `credit_cards`, `accounts` | `tests/test_suite_phase3.php` |
 | **`CARD-002`** | Compras Parceladas | `save_expense.php`, `cards.php` | Loop gerador de parcelas | `installments`, `transactions` | `tests/test_suite_phase3.php` |
 | **`CARD-003`** | Fatura e Liquidação | `cards.php` | Cálculo de ciclo de corte/vencimento | `installments`, `credit_cards` | `tests/test_suite_phase3.php` |
