@@ -149,6 +149,35 @@ final class Security {
     }
 
     /**
+     * Auto-migração: garante que as colunas de recuperação de senha existam na tabela users.
+     */
+    public static function ensurePasswordResetColumns(PDO $pdo): void {
+        static $checked = false;
+        if ($checked) {
+            return;
+        }
+        foreach ([
+            "ALTER TABLE `users` ADD COLUMN `reset_token` varchar(64) DEFAULT NULL",
+            "ALTER TABLE `users` ADD COLUMN `reset_expires_at` datetime NULL DEFAULT NULL",
+            "ALTER TABLE `users` ADD COLUMN `reset_attempts` tinyint unsigned NOT NULL DEFAULT 0",
+        ] as $sql) {
+            try {
+                $pdo->exec($sql);
+            } catch (Throwable $e) {
+                // Coluna já existe ou sem permissão de alteração
+            }
+        }
+        $checked = true;
+    }
+
+    /**
+     * Gera o hash SHA-256 vinculado ao usuário para armazenamento seguro do código de recuperação.
+     */
+    public static function hashResetCode(int $userId, string $code): string {
+        return hash('sha256', "reset:{$userId}:{$code}");
+    }
+
+    /**
      * Auto-migração resiliente: padroniza e-mails já gravados para caixa baixa (minúsculas)
      * e garante a integridade estrita do índice UNIQUE na tabela users (impossibilitando contas duplicadas).
      */

@@ -11,8 +11,9 @@ if (!empty($_SESSION['user_id'])) {
     exit;
 }
 
-$erro = $_GET['erro'] ?? '';
-$sucesso = $_GET['sucesso'] ?? '';
+$flash = Security::consumeFlash();
+$erro = $_GET['erro'] ?? (($flash['type'] ?? '') === 'erro' ? ($flash['message'] ?? '') : '');
+$sucesso = $_GET['sucesso'] ?? (($flash['type'] ?? '') === 'sucesso' ? ($flash['message'] ?? '') : '');
 $precisaVerificar = false;
 $emailNaoVerificado = '';
 $clientIp = RateLimiter::getClientIp();

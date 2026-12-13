@@ -15,7 +15,38 @@ final class Mailer {
         if (!empty($_ENV[$key])) {
             return trim((string)$_ENV[$key]);
         }
+        if (!empty($_SERVER[$key])) {
+            return trim((string)$_SERVER[$key]);
+        }
         return $default;
+    }
+
+    /**
+     * Indica se ao menos um provedor de envio de e-mail está configurado no ambiente.
+     */
+    public static function hasConfiguredTransport(): bool {
+        if (self::getSetting('BREVO_API_KEY') !== '' || self::getSetting('RESEND_API_KEY') !== '') {
+            return true;
+        }
+        return self::getSetting('SMTP_USER') !== '' && self::getSetting('SMTP_PASS') !== '';
+    }
+
+    /**
+     * Resolve a URL base da aplicação para links transacionais.
+     */
+    private static function getBaseUrl(): string {
+        $configured = self::getSetting('APP_URL');
+        if ($configured !== '') {
+            return rtrim($configured, '/');
+        }
+        $host = trim((string)($_SERVER['HTTP_HOST'] ?? ''));
+        if ($host !== '' && preg_match('/^[a-zA-Z0-9.-]+(:\d{1,5})?$/', $host)) {
+            $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                || (!empty($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
+                || (strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https');
+            return ($isHttps ? 'https' : 'http') . '://' . $host;
+        }
+        return 'https://seu-app.onrender.com';
     }
 
     /**
@@ -48,8 +79,15 @@ final class Mailer {
      * Envio via Brevo REST API (HTTPS porta 443 - compatível com Render Free)
      */
     private static function sendViaBrevo(string $apiKey, string $toEmail, string $subject, string $htmlBody, string $textBody = ''): bool {
-        $senderEmail = self::getSetting('SMTP_USER', '');
+        $senderEmail = self::getSetting('BREVO_FROM')
+            ?: self::getSetting('MAIL_FROM')
+            ?: self::getSetting('SMTP_USER');
         $senderName  = self::getSetting('SMTP_FROM_NAME', 'Droma Financy');
+
+        if ($senderEmail === '' || !filter_var($senderEmail, FILTER_VALIDATE_EMAIL)) {
+            error_log('[Mailer Brevo Error] E-mail remetente não configurado (defina BREVO_FROM, MAIL_FROM ou SMTP_USER).');
+            return false;
+        }
 
         $payload = [
             'sender'      => ['name' => $senderName, 'email' => $senderEmail],
@@ -138,13 +176,14 @@ final class Mailer {
         // Remove espaços de senhas de app do Google
         $pass = str_replace(' ', '', $pass);
 
-        if ($pass === '') {
-            error_log('[Mailer Error] SMTP_PASS não configurada no ambiente. Envio via socket interrompido.');
+        if ($user === '' || $pass === '') {
+            error_log('[Mailer Error] SMTP_USER ou SMTP_PASS não configurada no ambiente. Envio via socket interrompido.');
             return false;
         }
 
         // Timeout rápido de 4s para detectar bloqueios de porta sem congelar a requisição
-        $socket = @fsockopen("ssl://{$host}", $port, $errno, $errstr, 4);
+        $transport = ($port === 465) ? "ssl://{$host}" : "tcp://{$host}";
+        $socket = @fsockopen($transport, $port, $errno, $errstr, 4);
         if (!$socket) {
             error_log("[Mailer Error] Conexão SMTP na porta {$port} bloqueada ou indisponível: {$errno} - {$errstr}");
             return false;
@@ -154,6 +193,13 @@ final class Mailer {
             self::readResponse($socket); // 220 banner
 
             self::sendCommand($socket, "EHLO droma.local", 250);
+            if ($port === 587) {
+                self::sendCommand($socket, "STARTTLS", 220);
+                if (@stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT) !== true) {
+                    throw new RuntimeException("Falha ao negociar STARTTLS na porta {$port}");
+                }
+                self::sendCommand($socket, "EHLO droma.local", 250);
+            }
             self::sendCommand($socket, "AUTH LOGIN", 334);
             self::sendCommand($socket, base64_encode($user), 334);
             self::sendCommand($socket, base64_encode($pass), 235);
@@ -234,8 +280,7 @@ final class Mailer {
      * Envia e-mail de recuperação de senha com link assinado e token único
      */
     public static function sendPasswordReset(string $toEmail, string $userName, string $token): bool {
-        $baseUrl = self::getSetting('APP_URL', 'https://seu-app.onrender.com');
-        $resetUrl = rtrim($baseUrl, '/') . "/reset_password?token=" . urlencode($token);
+        $resetUrl = self::getBaseUrl() . "/reset_password?token=" . urlencode($token);
 
         $subject = "Recuperação de Senha — Droma Financy";
 
@@ -255,11 +300,32 @@ final class Mailer {
     }
 
     /**
+     * Envia e-mail com código numérico de 6 dígitos para recuperação de senha
+     */
+    public static function sendPasswordResetCode(string $toEmail, string $userName, string $code): bool {
+        $resetUrl = self::getBaseUrl() . "/reset_password?email=" . urlencode($toEmail);
+
+        $subject = "Código de Recuperação de Senha: {$code} — Droma Financy";
+
+        $html = self::renderVerificationCodeTemplate(
+            userName: $userName,
+            code: $code,
+            verifyUrl: $resetUrl,
+            title: "Recuperação de Senha",
+            introHtml: "Recebemos uma solicitação para redefinir a senha da sua conta no <strong>Droma Financy</strong>. Seu código de verificação válido por <strong>15 minutos</strong> é:",
+            instructionText: "Digite este código de 6 dígitos na tela de redefinição para cadastrar uma nova senha com segurança.",
+            buttonText: "Redefinir Minha Senha",
+            footerNote: "Se você não solicitou a alteração da sua senha, fique tranquilo: nenhuma alteração foi feita e você pode ignorar este e-mail com segurança."
+        );
+
+        return self::send($toEmail, $subject, $html);
+    }
+
+    /**
      * Envia e-mail de alerta de segurança quando a senha da conta é alterada
      */
     public static function sendSecurityPasswordChanged(string $toEmail, string $userName): bool {
-        $baseUrl = self::getSetting('APP_URL', 'https://seu-app.onrender.com');
-        $recoverUrl = rtrim($baseUrl, '/') . "/recover";
+        $recoverUrl = self::getBaseUrl() . "/recover";
 
         $subject = "Alerta de Segurança: Sua senha foi alterada — Droma Financy";
         $dataHora = date('d/m/Y \à\s H:i');
@@ -284,8 +350,7 @@ final class Mailer {
      * Envia e-mail de lembrete diário de contas a pagar com vencimento hoje
      */
     public static function sendBillDueReminder(string $toEmail, string $userName, array $billsDueToday, array $overdueBills = []): bool {
-        $baseUrl = self::getSetting('APP_URL', 'https://seu-app.onrender.com');
-        $actionUrl = rtrim($baseUrl, '/') . "/calendar";
+        $actionUrl = self::getBaseUrl() . "/calendar";
 
         $qtdHoje = count($billsDueToday);
         $totalHoje = array_sum(array_column($billsDueToday, 'amount'));
@@ -427,8 +492,7 @@ HTML;
      * Envia e-mail com código numérico de 6 dígitos para verificação de conta
      */
     public static function sendEmailVerification(string $toEmail, string $userName, string $code): bool {
-        $baseUrl = self::getSetting('APP_URL', 'https://seu-app.onrender.com');
-        $verifyUrl = rtrim($baseUrl, '/') . "/verify_email?email=" . urlencode($toEmail);
+        $verifyUrl = self::getBaseUrl() . "/verify_email?email=" . urlencode($toEmail);
 
         $subject = "Código de Confirmação: {$code} — Droma Financy";
 
@@ -444,15 +508,25 @@ HTML;
     /**
      * Template de e-mail exclusivo para verificação com código numérico de 6 dígitos
      */
-    private static function renderVerificationCodeTemplate(string $userName, string $code, string $verifyUrl): string {
+    private static function renderVerificationCodeTemplate(
+        string $userName,
+        string $code,
+        string $verifyUrl,
+        string $title = "Confirmação de E-mail",
+        string $introHtml = "Seu código de confirmação para ativar sua conta no <strong>Droma Financy</strong> é:",
+        string $instructionText = "Digite este código de 6 dígitos no sistema para ativar seu acesso com segurança.",
+        string $buttonText = "Acessar Tela de Verificação",
+        string $footerNote = "Se você não solicitou este código, fique tranquilo: basta ignorar esta mensagem."
+    ): string {
         $formattedCode = implode(' ', str_split($code));
+        $safeName = htmlspecialchars($userName, ENT_QUOTES, 'UTF-8');
 
         return <<<HTML
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <title>Código de Confirmação Droma</title>
+  <title>{$title} — Droma</title>
 </head>
 <body style="margin: 0; padding: 30px 15px; background-color: #070A0E; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #F8FAFC;">
   <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width: 580px; margin: 0 auto; background-color: #121826; border: 1px solid #1F2A3F; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
@@ -474,10 +548,10 @@ HTML;
     <!-- Conteúdo -->
     <tr>
       <td style="padding: 32px 32px 24px 32px;">
-        <h1 style="margin: 0 0 18px 0; font-size: 22px; color: #F8FAFC; font-weight: 700;">Confirmação de E-mail</h1>
-        <p style="margin: 0 0 16px 0; color: #94A3B8; font-size: 15px;">Olá, <strong style="color: #F8FAFC;">{$userName}</strong>,</p>
+        <h1 style="margin: 0 0 18px 0; font-size: 22px; color: #F8FAFC; font-weight: 700;">{$title}</h1>
+        <p style="margin: 0 0 16px 0; color: #94A3B8; font-size: 15px;">Olá, <strong style="color: #F8FAFC;">{$safeName}</strong>,</p>
         <p style="margin: 0 0 20px 0; color: #CBD5E1; font-size: 15px; line-height: 1.6;">
-          Seu código de confirmação para ativar sua conta no <strong>Droma Financy</strong> é:
+          {$introHtml}
         </p>
 
         <!-- Caixa de Destaque do Código de 6 Dígitos -->
@@ -494,7 +568,7 @@ HTML;
         </table>
 
         <p style="margin: 0 0 18px 0; color: #94A3B8; font-size: 14px; text-align: center; line-height: 1.5;">
-          Digite este código de 6 dígitos no sistema para ativar seu acesso com segurança.
+          {$instructionText}
         </p>
 
         <!-- Botão Opcional de Acesso Direto -->
@@ -502,7 +576,7 @@ HTML;
           <tr>
             <td align="center" style="border-radius: 8px; background: linear-gradient(135deg, #D4AF6C 0%, #B8863D 100%);">
               <a href="{$verifyUrl}" target="_blank" style="font-size: 14px; font-weight: 700; color: #0A0E17; text-decoration: none; padding: 12px 24px; border-radius: 8px; display: inline-block;">
-                Acessar Tela de Verificação
+                {$buttonText}
               </a>
             </td>
           </tr>
@@ -512,7 +586,7 @@ HTML;
     <!-- Rodapé -->
     <tr>
       <td style="padding: 20px 32px; background-color: #0A0E17; border-top: 1px solid #1F2A3F; color: #64748B; font-size: 12px; line-height: 1.5;">
-        Se você não solicitou este código, fique tranquilo: basta ignorar esta mensagem.<br><br>
+        {$footerNote}<br><br>
         &copy; 2026 Droma Financy &bull; Gestão Financeira Pessoal com Clareza e Controle.
       </td>
     </tr>

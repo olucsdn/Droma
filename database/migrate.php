@@ -85,6 +85,11 @@ $migrations = [
             UNIQUE KEY uq_nw_user_month (user_id, snapshot_month)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     ],
+    '2026_12_13_users_reset_attempts' => [
+        "ALTER TABLE users ADD COLUMN reset_token varchar(64) DEFAULT NULL",
+        "ALTER TABLE users ADD COLUMN reset_expires_at datetime NULL DEFAULT NULL",
+        "ALTER TABLE users ADD COLUMN reset_attempts tinyint unsigned NOT NULL DEFAULT 0",
+    ],
 ];
 
 $applied = array_flip($pdo->query("SELECT version FROM schema_migrations")->fetchAll(PDO::FETCH_COLUMN));

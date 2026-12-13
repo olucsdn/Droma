@@ -18,7 +18,7 @@ Este documento é o **índice mestre do código-fonte** da plataforma de gestão
 | **`AUTH-001`** | Cadastro de Usuário | `register.php` | PDO Transaction / Password Hash | `users`, `accounts`, `categories` | `tests/test_suite_phase1.php` |
 | **`AUTH-002`** | Login e Sessão Segura | `login.php` | `Security::initSession`, `password_verify` | `users` | `tests/test_suite_phase1.php` |
 | **`AUTH-003`** | Manter Conectado (Remember) | `login.php`, `src/Security.php` | `Security::attemptRememberLogin` | `users` (`remember_token`) | `tests/test_suite_phase1.php` |
-| **`AUTH-004`** | Recuperação de Senha | `recover.php`, `reset_password.php` | `Mailer::sendPasswordReset` | `users` (`reset_token`) | `tests/test_suite_phase1.php` |
+| **`AUTH-004`** | Recuperação de Senha | `recover.php`, `reset_password.php` | `Mailer::sendPasswordResetCode`, `Security::hashResetCode` | `users` (`reset_token`, `reset_expires_at`, `reset_attempts`) | `tests/test_suite_phase1.php` |
 | **`AUTH-005`** | Verificação de E-mail | `verify_email.php`, `src/Mailer.php` | `Mailer::sendEmailVerification` | `users` (`verification_token`) | `tests/test_suite_phase1.php` |
 | **`AUTH-006`** | Logout Seguro | `logout.php` | `POST` + CSRF + `Security::clearRememberCookie` | `users` (`remember_token`) | `tests/test_suite_phase1.php` |
 | **`AUTH-007`** | Perfil e Troca de Senha | `profile.php` | `Security::validateCsrf` | `users` | `tests/test_suite_phase1.php` |
@@ -119,10 +119,10 @@ Antes de qualquer manutenção em telas ou controllers, note os componentes que 
 - **Regras:** Token aleatório de 64 caracteres em hexadecimal; cookie `HttpOnly` e `SameSite=Lax`.
 
 #### `AUTH-004` — Recuperação e Redefinição de Senha
-- **Objetivo:** Envio de e-mail com token temporário e formulário de redefinição de senha.
+- **Objetivo:** Envio de código numérico de 6 dígitos por e-mail com validade temporária e formulário de redefinição de senha (mantendo compatibilidade com token legado via URL).
 - **Arquivos:** [`recover.php`](../recover.php), [`reset_password.php`](../reset_password.php), [`src/Mailer.php`](../src/Mailer.php).
-- **Tabelas:** `users` (`reset_token`, `reset_expires_at`).
-- **Regras:** Expiração do token em 1 hora; invalidação imediata após uso; busca de usuário normalizada e insensível a maiúsculas (`LOWER(email) = ?`).
+- **Tabelas:** `users` (`reset_token`, `reset_expires_at`, `reset_attempts`).
+- **Regras:** Código de 6 dígitos armazenado com hash SHA-256 vinculado ao usuário (`Security::hashResetCode`), expiração em 15 minutos, limite de 5 tentativas com invalidação automática e rate limit por IP/e-mail, busca normalizada (`LOWER(TRIM(email)) = ?`), validação do retorno real de `Mailer::sendPasswordResetCode()` e verificação de provedor configurado (`Mailer::hasConfiguredTransport()`).
 
 #### `AUTH-005` — Verificação de E-mail
 - **Objetivo:** Confirmação da autenticidade da caixa postal do usuário.
