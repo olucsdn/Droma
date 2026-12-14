@@ -19,6 +19,43 @@ final class Mailer {
     }
 
     /**
+     * Resolve a URL base da aplicação (APP_URL -> RENDER_EXTERNAL_URL -> detecção automática HTTP)
+     */
+    private static function resolveBaseUrl(): string {
+        $appUrl = self::getSetting('APP_URL');
+        if ($appUrl !== '') {
+            return rtrim($appUrl, '/');
+        }
+
+        $renderUrl = self::getSetting('RENDER_EXTERNAL_URL');
+        if ($renderUrl !== '') {
+            return rtrim($renderUrl, '/');
+        }
+
+        $rawHost = trim((string)($_SERVER['HTTP_HOST'] ?? ''));
+        if ($rawHost !== '' && preg_match('/^(\[[0-9a-fA-F:]+\]|[a-zA-Z0-9.-]+)(:\d{1,5})?$/', $rawHost)) {
+            $forwardedProto = strtolower(trim(explode(',', (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))[0]));
+            if ($forwardedProto === 'https' || $forwardedProto === 'http') {
+                $scheme = $forwardedProto;
+            } else {
+                $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                    || ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443);
+                $scheme = $isHttps ? 'https' : 'http';
+            }
+
+            $scriptDir = str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/')));
+            $basePath = rtrim($scriptDir, '/');
+            if ($basePath === '.' || $basePath === '/') {
+                $basePath = '';
+            }
+
+            return "{$scheme}://{$rawHost}{$basePath}";
+        }
+
+        return 'http://localhost';
+    }
+
+    /**
      * Envia um e-mail transacional (tenta APIs HTTP em porta 443 antes do fallback para socket SMTP)
      */
     public static function send(string $toEmail, string $subject, string $htmlBody, string $textBody = ''): bool {
@@ -234,7 +271,7 @@ final class Mailer {
      * Envia e-mail de recuperação de senha com link assinado e token único
      */
     public static function sendPasswordReset(string $toEmail, string $userName, string $token): bool {
-        $baseUrl = self::getSetting('APP_URL', 'https://seu-app.onrender.com');
+        $baseUrl = self::resolveBaseUrl();
         $resetUrl = rtrim($baseUrl, '/') . "/reset_password?token=" . urlencode($token);
 
         $subject = "Recuperação de Senha — Droma Financy";
@@ -258,7 +295,7 @@ final class Mailer {
      * Envia e-mail de alerta de segurança quando a senha da conta é alterada
      */
     public static function sendSecurityPasswordChanged(string $toEmail, string $userName): bool {
-        $baseUrl = self::getSetting('APP_URL', 'https://seu-app.onrender.com');
+        $baseUrl = self::resolveBaseUrl();
         $recoverUrl = rtrim($baseUrl, '/') . "/recover";
 
         $subject = "Alerta de Segurança: Sua senha foi alterada — Droma Financy";
@@ -284,7 +321,7 @@ final class Mailer {
      * Envia e-mail de lembrete diário de contas a pagar com vencimento hoje
      */
     public static function sendBillDueReminder(string $toEmail, string $userName, array $billsDueToday, array $overdueBills = []): bool {
-        $baseUrl = self::getSetting('APP_URL', 'https://seu-app.onrender.com');
+        $baseUrl = self::resolveBaseUrl();
         $actionUrl = rtrim($baseUrl, '/') . "/calendar";
 
         $qtdHoje = count($billsDueToday);
@@ -427,7 +464,7 @@ HTML;
      * Envia e-mail com código numérico de 6 dígitos para verificação de conta
      */
     public static function sendEmailVerification(string $toEmail, string $userName, string $code): bool {
-        $baseUrl = self::getSetting('APP_URL', 'https://seu-app.onrender.com');
+        $baseUrl = self::resolveBaseUrl();
         $verifyUrl = rtrim($baseUrl, '/') . "/verify_email?email=" . urlencode($toEmail);
 
         $subject = "Código de Confirmação: {$code} — Droma Financy";
