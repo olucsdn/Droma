@@ -28,4 +28,4 @@ $contas = array_map(static function (array $row): array {
     ];
 }, $rows);
 
-ApiResponse::success(['contas' => $contas]);
+ApiResponse::json(['contas' => $contas]);

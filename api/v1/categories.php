@@ -41,4 +41,4 @@ $categorias = array_map(static function (array $row): array {
     ];
 }, $rows);
 
-ApiResponse::success(['categorias' => $categorias]);
+ApiResponse::json(['categorias' => $categorias]);

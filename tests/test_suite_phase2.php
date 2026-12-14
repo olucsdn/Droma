@@ -175,51 +175,50 @@ runTest("Regra de Limites: Bloqueia exclusão quando resta apenas 1 categoria (m
 });
 
 // 3. Módulo de Transferência entre Contas
-runTest("Transferência atômica entre contas cria débito e crédito equilibrados", function() use ($pdo, $userId) {
+runTest("Transferência atômica entre contas cria débito e crédito equilibrados", function() use ($pdo) {
     $pdo->beginTransaction();
-    $stmtNova = $pdo->prepare("INSERT INTO accounts (user_id, name, type, initial_balance) VALUES (?, 'Conta Poupança Teste', 'savings', 500.00)");
-    $stmtNova->execute([$userId]);
-    $novaContaId = (int)$pdo->lastInsertId();
+    try {
+        $pdo->prepare("INSERT INTO users (name, email, password) VALUES ('Teste P2 Transf', ?, 'hash')")->execute(['p2_transf_' . uniqid('', true) . '@test.local']);
+        $uId = (int)$pdo->lastInsertId();
 
-    $contaOrigemId = 1;
-    $valorTransferencia = 75.50;
+        $pdo->prepare("INSERT INTO accounts (user_id, name, type, initial_balance) VALUES (?, 'Conta Origem Teste', 'checking', 1000.00)")->execute([$uId]);
+        $contaOrigemId = (int)$pdo->lastInsertId();
 
-    $catExp = $pdo->prepare("SELECT id FROM categories WHERE user_id = ? AND name = 'Transferência' AND type = 'expense'");
-    $catExp->execute([$userId]);
-    $catExpId = $catExp->fetchColumn();
-    if (!$catExpId) {
-        $pdo->prepare("INSERT INTO categories (user_id, name, type) VALUES (?, 'Transferência', 'expense')")->execute([$userId]);
+        $stmtNova = $pdo->prepare("INSERT INTO accounts (user_id, name, type, initial_balance) VALUES (?, 'Conta Poupança Teste', 'savings', 500.00)");
+        $stmtNova->execute([$uId]);
+        $novaContaId = (int)$pdo->lastInsertId();
+
+        $valorTransferencia = 75.50;
+
+        $pdo->prepare("INSERT INTO categories (user_id, name, type) VALUES (?, 'Transferência', 'expense')")->execute([$uId]);
         $catExpId = (int)$pdo->lastInsertId();
-    }
 
-    $catInc = $pdo->prepare("SELECT id FROM categories WHERE user_id = ? AND name = 'Transferência' AND type = 'income'");
-    $catInc->execute([$userId]);
-    $catIncId = $catInc->fetchColumn();
-    if (!$catIncId) {
-        $pdo->prepare("INSERT INTO categories (user_id, name, type) VALUES (?, 'Transferência', 'income')")->execute([$userId]);
+        $pdo->prepare("INSERT INTO categories (user_id, name, type) VALUES (?, 'Transferência', 'income')")->execute([$uId]);
         $catIncId = (int)$pdo->lastInsertId();
+
+        $stmtDeb = $pdo->prepare("INSERT INTO transactions (user_id, account_id, category_id, type, amount, description, date, status, urgency) VALUES (?, ?, ?, 'expense', ?, 'Teste Transf', CURDATE(), 'completed', 'baixa')");
+        $stmtDeb->execute([$uId, $contaOrigemId, $catExpId, $valorTransferencia]);
+        $debId = (int)$pdo->lastInsertId();
+
+        $stmtCred = $pdo->prepare("INSERT INTO transactions (user_id, account_id, category_id, type, amount, description, date, status, urgency) VALUES (?, ?, ?, 'income', ?, 'Teste Transf', CURDATE(), 'completed', 'baixa')");
+        $stmtCred->execute([$uId, $novaContaId, $catIncId, $valorTransferencia]);
+        $credId = (int)$pdo->lastInsertId();
+
+        $checkStmt = $pdo->prepare("SELECT type, amount FROM transactions WHERE id IN (?, ?)");
+        $checkStmt->execute([$debId, $credId]);
+        $rows = $checkStmt->fetchAll(PDO::FETCH_ASSOC);
+
+        $somaLiquida = 0;
+        foreach ($rows as $r) {
+            $somaLiquida += ($r['type'] === 'income') ? (float)$r['amount'] : -(float)$r['amount'];
+        }
+
+        return abs($somaLiquida) < 0.001;
+    } finally {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
     }
-
-    $stmtDeb = $pdo->prepare("INSERT INTO transactions (user_id, account_id, category_id, type, amount, description, date, status, urgency) VALUES (?, ?, ?, 'expense', ?, 'Teste Transf', CURDATE(), 'completed', 'baixa')");
-    $stmtDeb->execute([$userId, $contaOrigemId, $catExpId, $valorTransferencia]);
-    $debId = (int)$pdo->lastInsertId();
-
-    $stmtCred = $pdo->prepare("INSERT INTO transactions (user_id, account_id, category_id, type, amount, description, date, status, urgency) VALUES (?, ?, ?, 'income', ?, 'Teste Transf', CURDATE(), 'completed', 'baixa')");
-    $stmtCred->execute([$userId, $novaContaId, $catIncId, $valorTransferencia]);
-    $credId = (int)$pdo->lastInsertId();
-
-    $checkStmt = $pdo->prepare("SELECT type, amount FROM transactions WHERE id IN (?, ?)");
-    $checkStmt->execute([$debId, $credId]);
-    $rows = $checkStmt->fetchAll(PDO::FETCH_ASSOC);
-
-    $somaLiquida = 0;
-    foreach ($rows as $r) {
-        $somaLiquida += ($r['type'] === 'income') ? (float)$r['amount'] : -(float)$r['amount'];
-    }
-
-    $pdo->rollBack();
-
-    return abs($somaLiquida) < 0.001;
 });
 
 // 4. Módulo de Extrato e Filtros Avançados
