@@ -48,24 +48,31 @@ runTest("Coluna credit_card_id existe na tabela transactions", function() use ($
 });
 
 // 2. Prevenção de IDOR em Cartões
-runTest("Security::validateCreditCardOwnership() valida propriedade por usuário", function() use ($pdo, $userId) {
-    // Insere conta e cartão temporários para o usuário 1
+runTest("Security::validateCreditCardOwnership() valida propriedade por usuário", function() use ($pdo) {
     $pdo->beginTransaction();
-    $stmtAcc = $pdo->prepare("INSERT INTO accounts (user_id, name, type, initial_balance) VALUES (?, 'Conta Temp IDOR', 'checking', 5000.00)");
-    $stmtAcc->execute([$userId]);
-    $tempAccId = (int)$pdo->lastInsertId();
+    try {
+        $pdo->prepare("INSERT INTO users (name, email, password) VALUES ('Teste P3 IDOR', ?, 'hash')")->execute(['p3_idor_' . uniqid('', true) . '@test.local']);
+        $u1 = (int)$pdo->lastInsertId();
+        $u2 = $u1 + 1;
 
-    $stmt = $pdo->prepare("INSERT INTO credit_cards (user_id, account_id, name, limit_amount, closing_day, due_day) VALUES (?, ?, 'Cartão Teste', 2000.00, 5, 15)");
-    $stmt->execute([$userId, $tempAccId]);
-    $cardId = (int)$pdo->lastInsertId();
+        $stmtAcc = $pdo->prepare("INSERT INTO accounts (user_id, name, type, initial_balance) VALUES (?, 'Conta Temp IDOR', 'checking', 5000.00)");
+        $stmtAcc->execute([$u1]);
+        $tempAccId = (int)$pdo->lastInsertId();
 
-    $okUser1 = Security::validateCreditCardOwnership($pdo, $cardId, 1);
-    $blockedUser2 = Security::validateCreditCardOwnership($pdo, $cardId, 2);
-    $blockedFake = Security::validateCreditCardOwnership($pdo, 99999, 1);
+        $stmt = $pdo->prepare("INSERT INTO credit_cards (user_id, account_id, name, limit_amount, closing_day, due_day) VALUES (?, ?, 'Cartão Teste', 2000.00, 5, 15)");
+        $stmt->execute([$u1, $tempAccId]);
+        $cardId = (int)$pdo->lastInsertId();
 
-    $pdo->rollBack();
+        $okUser1 = Security::validateCreditCardOwnership($pdo, $cardId, $u1);
+        $blockedUser2 = Security::validateCreditCardOwnership($pdo, $cardId, $u2);
+        $blockedFake = Security::validateCreditCardOwnership($pdo, 99999, $u1);
 
-    return ($okUser1 === true) && ($blockedUser2 === false) && ($blockedFake === false);
+        return ($okUser1 === true) && ($blockedUser2 === false) && ($blockedFake === false);
+    } finally {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+    }
 });
 
 // 3. Teste de Parcelamento Matemático (Precisão Decimal)
@@ -85,81 +92,100 @@ runTest("Divisão de parcelas preserva centavos e soma exatamente o valor total"
 });
 
 // 4. Teste de Fluxo Contábil: Compra no Cartão e Pagamento de Fatura sem Dupla Contagem
-runTest("Compra parcelada e pagamento de fatura evitam dupla contagem contábil", function() use ($pdo, $userId) {
+runTest("Compra parcelada e pagamento de fatura evitam dupla contagem contábil", function() use ($pdo) {
     $pdo->beginTransaction();
+    try {
+        $pdo->prepare("INSERT INTO users (name, email, password) VALUES ('Teste P3 Parc', ?, 'hash')")->execute(['p3_parc_' . uniqid('', true) . '@test.local']);
+        $uId = (int)$pdo->lastInsertId();
 
-    // Cria conta temporária para o cartão
-    $stmtAcc = $pdo->prepare("INSERT INTO accounts (user_id, name, type, initial_balance) VALUES (?, 'Conta Temp Cartao 3', 'checking', 2000.00)");
-    $stmtAcc->execute([$userId]);
-    $contaId = (int)$pdo->lastInsertId();
+        // Cria conta temporária para o cartão
+        $stmtAcc = $pdo->prepare("INSERT INTO accounts (user_id, name, type, initial_balance) VALUES (?, 'Conta Temp Cartao 3', 'checking', 2000.00)");
+        $stmtAcc->execute([$uId]);
+        $contaId = (int)$pdo->lastInsertId();
 
-    // Cria cartão de teste vinculado à conta
-    $stmtCard = $pdo->prepare("INSERT INTO credit_cards (user_id, account_id, name, limit_amount, closing_day, due_day) VALUES (?, ?, 'Cartão Black Teste', 1500.00, 1, 10)");
-    $stmtCard->execute([$userId, $contaId]);
-    $cardId = (int)$pdo->lastInsertId();
+        // Cria cartão de teste vinculado à conta
+        $stmtCard = $pdo->prepare("INSERT INTO credit_cards (user_id, account_id, name, limit_amount, closing_day, due_day) VALUES (?, ?, 'Cartão Black Teste', 1500.00, 1, 10)");
+        $stmtCard->execute([$uId, $contaId]);
+        $cardId = (int)$pdo->lastInsertId();
 
-    $catId = 4; // Lazer/Outros
+        $pdo->prepare("INSERT INTO categories (user_id, name, type) VALUES (?, 'Lazer Teste', 'expense')")->execute([$uId]);
+        $catId = (int)$pdo->lastInsertId();
 
-    // 1. Compra de R$ 300,00 parcelada em 3x no cartão
-    $valorCompra = 300.00;
-    $stmtTx = $pdo->prepare("INSERT INTO transactions (user_id, account_id, credit_card_id, category_id, type, amount, description, date, status) VALUES (?, ?, ?, ?, 'expense', ?, 'Compra Teste 3x', CURDATE(), 'pending')");
-    $stmtTx->execute([$userId, $contaId, $cardId, $catId, $valorCompra]);
-    $txId = (int)$pdo->lastInsertId();
+        // 1. Compra de R$ 300,00 parcelada em 3x no cartão
+        $valorCompra = 300.00;
+        $stmtTx = $pdo->prepare("INSERT INTO transactions (user_id, account_id, credit_card_id, category_id, type, amount, description, date, status) VALUES (?, ?, ?, ?, 'expense', ?, 'Compra Teste 3x', CURDATE(), 'pending')");
+        $stmtTx->execute([$uId, $contaId, $cardId, $catId, $valorCompra]);
+        $txId = (int)$pdo->lastInsertId();
 
-    $stmtParc = $pdo->prepare("INSERT INTO installments (transaction_id, credit_card_id, installment_number, total_installments, due_date, amount, status) VALUES (?, ?, ?, 3, DATE_ADD(CURDATE(), INTERVAL ? MONTH), 100.00, 'pending')");
-    $stmtParc->execute([$txId, $cardId, 1, 0]);
-    $stmtParc->execute([$txId, $cardId, 2, 1]);
-    $stmtParc->execute([$txId, $cardId, 3, 2]);
+        $stmtParc = $pdo->prepare("INSERT INTO installments (transaction_id, credit_card_id, installment_number, total_installments, due_date, amount, status) VALUES (?, ?, ?, 3, DATE_ADD(CURDATE(), INTERVAL ? MONTH), 100.00, 'pending')");
+        $stmtParc->execute([$txId, $cardId, 1, 0]);
+        $stmtParc->execute([$txId, $cardId, 2, 1]);
+        $stmtParc->execute([$txId, $cardId, 3, 2]);
 
-    // Verifica limite utilizado (deve ser 300)
-    $sParc = $pdo->prepare("SELECT SUM(amount) FROM installments WHERE credit_card_id = ? AND status = 'pending'");
-    $sParc->execute([$cardId]);
-    $utilizado = (float)$sParc->fetchColumn();
+        // Verifica limite utilizado (deve ser 300)
+        $sParc = $pdo->prepare("SELECT SUM(amount) FROM installments WHERE credit_card_id = ? AND status = 'pending'");
+        $sParc->execute([$cardId]);
+        $utilizado = (float)$sParc->fetchColumn();
 
-    // Verifica que o saldo realizado em caixa NÃO foi debitado ainda (pois status é pending)
-    $stmtCaixa = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE id = ? AND status = 'completed'");
-    $stmtCaixa->execute([$txId]);
-    $gastoEmCaixa = (float)$stmtCaixa->fetchColumn();
+        // Verifica que o saldo realizado em caixa NÃO foi debitado ainda (pois status é pending)
+        $stmtCaixa = $pdo->prepare("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE id = ? AND status = 'completed'");
+        $stmtCaixa->execute([$txId]);
+        $gastoEmCaixa = (float)$stmtCaixa->fetchColumn();
 
-    // 2. Pagamento da fatura
-    $stmtBaixa = $pdo->prepare("UPDATE installments SET status = 'completed' WHERE credit_card_id = ?");
-    $stmtBaixa->execute([$cardId]);
+        // 2. Pagamento da fatura
+        $stmtBaixa = $pdo->prepare("UPDATE installments SET status = 'completed' WHERE credit_card_id = ?");
+        $stmtBaixa->execute([$cardId]);
 
-    // O pagamento da fatura quita as parcelas
-    $sParcPend = $pdo->prepare("SELECT COUNT(*) FROM installments WHERE credit_card_id = ? AND status = 'pending'");
-    $sParcPend->execute([$cardId]);
-    $pendentesRestantes = (int)$sParcPend->fetchColumn();
+        // O pagamento da fatura quita as parcelas
+        $sParcPend = $pdo->prepare("SELECT COUNT(*) FROM installments WHERE credit_card_id = ? AND status = 'pending'");
+        $sParcPend->execute([$cardId]);
+        $pendentesRestantes = (int)$sParcPend->fetchColumn();
 
-    $pdo->rollBack();
-
-    return ($utilizado === 300.00) && ($gastoEmCaixa === 0.00) && ($pendentesRestantes === 0);
+        return ($utilizado === 300.00) && ($gastoEmCaixa === 0.00) && ($pendentesRestantes === 0);
+    } finally {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+    }
 });
 
 // 5. Teste de Recorrências
-runTest("Lançamento recorrente é criado e avança data após efetivação", function() use ($pdo, $userId) {
+runTest("Lançamento recorrente é criado e avança data após efetivação", function() use ($pdo) {
     $pdo->beginTransaction();
+    try {
+        $pdo->prepare("INSERT INTO users (name, email, password) VALUES ('Teste P3 Rec', ?, 'hash')")->execute(['p3_rec_' . uniqid('', true) . '@test.local']);
+        $uId = (int)$pdo->lastInsertId();
 
-    $hoje = date('Y-m-d');
-    $stmt = $pdo->prepare(
-        "INSERT INTO recurring_transactions 
-            (user_id, account_id, category_id, type, amount, description, frequency, day_of_month, next_date, active)
-         VALUES (?, 1, 4, 'expense', 49.90, 'Assinatura Streaming', 'monthly', 10, ?, 1)"
-    );
-    $stmt->execute([$userId, $hoje]);
-    $recId = (int)$pdo->lastInsertId();
+        $pdo->prepare("INSERT INTO accounts (user_id, name, type, initial_balance) VALUES (?, 'Conta P3 Rec', 'checking', 0)")->execute([$uId]);
+        $accId = (int)$pdo->lastInsertId();
 
-    // Avança 1 mês
-    $proxMes = date('Y-m-d', strtotime('+1 month', strtotime($hoje)));
-    $upd = $pdo->prepare("UPDATE recurring_transactions SET next_date = ? WHERE id = ?");
-    $upd->execute([$proxMes, $recId]);
+        $pdo->prepare("INSERT INTO categories (user_id, name, type) VALUES (?, 'Cat P3 Rec', 'expense')")->execute([$uId]);
+        $catId = (int)$pdo->lastInsertId();
 
-    $check = $pdo->prepare("SELECT next_date FROM recurring_transactions WHERE id = ?");
-    $check->execute([$recId]);
-    $novaData = $check->fetchColumn();
+        $hoje = date('Y-m-d');
+        $stmt = $pdo->prepare(
+            "INSERT INTO recurring_transactions 
+                (user_id, account_id, category_id, type, amount, description, frequency, day_of_month, next_date, active)
+             VALUES (?, ?, ?, 'expense', 49.90, 'Assinatura Streaming', 'monthly', 10, ?, 1)"
+        );
+        $stmt->execute([$uId, $accId, $catId, $hoje]);
+        $recId = (int)$pdo->lastInsertId();
 
-    $pdo->rollBack();
+        // Avança 1 mês
+        $proxMes = date('Y-m-d', strtotime('+1 month', strtotime($hoje)));
+        $upd = $pdo->prepare("UPDATE recurring_transactions SET next_date = ? WHERE id = ?");
+        $upd->execute([$proxMes, $recId]);
 
-    return $novaData === $proxMes;
+        $check = $pdo->prepare("SELECT next_date FROM recurring_transactions WHERE id = ?");
+        $check->execute([$recId]);
+        $novaData = $check->fetchColumn();
+
+        return $novaData === $proxMes;
+    } finally {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+    }
 });
 
 echo "\n----------------------------------------------------\n";

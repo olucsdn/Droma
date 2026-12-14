@@ -83,27 +83,46 @@ runTest("Security::escape() neutraliza vetores XSS", function() {
 
 // 3. Testes de Prevenção de IDOR (Ownership Validation)
 runTest("Security::validateAccountOwnership() autoriza apenas o proprietário da conta", function() use ($pdo) {
-    $okUser1 = Security::validateAccountOwnership($pdo, 1, 1);
-    $blockedUser2 = Security::validateAccountOwnership($pdo, 1, 2);
-    $blockedInexistente = Security::validateAccountOwnership($pdo, 999999, 1);
-    return ($okUser1 === true) && ($blockedUser2 === false) && ($blockedInexistente === false);
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare("INSERT INTO users (name, email, password) VALUES ('Teste P1', ?, 'hash')")->execute(['p1_acc_' . uniqid('', true) . '@test.local']);
+        $u1 = (int)$pdo->lastInsertId();
+        $u2 = $u1 + 1;
+
+        $pdo->prepare("INSERT INTO accounts (user_id, name, type, initial_balance) VALUES (?, 'Conta P1', 'checking', 0)")->execute([$u1]);
+        $accId = (int)$pdo->lastInsertId();
+
+        $okUser1 = Security::validateAccountOwnership($pdo, $accId, $u1);
+        $blockedUser2 = Security::validateAccountOwnership($pdo, $accId, $u2);
+        $blockedInexistente = Security::validateAccountOwnership($pdo, 999999, $u1);
+        return ($okUser1 === true) && ($blockedUser2 === false) && ($blockedInexistente === false);
+    } finally {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+    }
 });
 
 runTest("Security::validateCategoryOwnership() autoriza apenas o proprietário e valida tipo", function() use ($pdo) {
-    $stmt = $pdo->prepare("SELECT id, user_id, type FROM categories WHERE user_id = 1 LIMIT 1");
-    $stmt->execute();
-    $cat = $stmt->fetch(PDO::FETCH_ASSOC);
-    if (!$cat) return false;
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare("INSERT INTO users (name, email, password) VALUES ('Teste P1 Cat', ?, 'hash')")->execute(['p1_cat_' . uniqid('', true) . '@test.local']);
+        $u1 = (int)$pdo->lastInsertId();
+        $u2 = $u1 + 1;
 
-    $catId = (int)$cat['id'];
-    $tipoCorreto = $cat['type'];
-    $tipoIncorreto = ($tipoCorreto === 'income') ? 'expense' : 'income';
+        $pdo->prepare("INSERT INTO categories (user_id, name, type) VALUES (?, 'Categoria P1', 'expense')")->execute([$u1]);
+        $catId = (int)$pdo->lastInsertId();
 
-    $okDono = Security::validateCategoryOwnership($pdo, $catId, 1, $tipoCorreto);
-    $blockedOutroUser = Security::validateCategoryOwnership($pdo, $catId, 2, $tipoCorreto);
-    $blockedTipoInvalido = Security::validateCategoryOwnership($pdo, $catId, 1, $tipoIncorreto);
+        $okDono = Security::validateCategoryOwnership($pdo, $catId, $u1, 'expense');
+        $blockedOutroUser = Security::validateCategoryOwnership($pdo, $catId, $u2, 'expense');
+        $blockedTipoInvalido = Security::validateCategoryOwnership($pdo, $catId, $u1, 'income');
 
-    return ($okDono === true) && ($blockedOutroUser === false) && ($blockedTipoInvalido === false);
+        return ($okDono === true) && ($blockedOutroUser === false) && ($blockedTipoInvalido === false);
+    } finally {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+    }
 });
 
 // 4. Testes das Consultas do Dashboard (index.php)
